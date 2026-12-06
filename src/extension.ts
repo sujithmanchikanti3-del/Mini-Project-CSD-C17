@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { analyzeProject } from './analyzeProject';
 import { formatArchitectureReport, formatArchitectureSummary } from './architecture/formatArchitectureModel';
+import { formatRiskReport } from './risk/formatRiskAssessment';
 import { formatScanReport, formatScanSummary } from './scanner/formatScanResult';
 import { formatStrideReport, formatStrideSummary } from './stride/formatStrideAnalysis';
 import { formatTechnologyReport, formatTechnologySummary } from './scanner/technology/formatTechnologyInventory';
@@ -8,13 +9,13 @@ import { sanitizeErrorMessage, stripControlCharacters } from './common/sanitize'
 import { WorkspaceScanError } from './scanner/types';
 
 /**
- * V0.5 — Deterministic STRIDE threat analysis (on top of V0.2 scan, V0.3 detection and V0.4 model)
+ * V0.6 — Deterministic risk scoring (on top of V0.2 scan, V0.3 detection, V0.4 model and V0.5 STRIDE analysis)
  *
  * Command flow:
  *   VS Code Command -> V0.2 Workspace Scan -> V0.3 Technology Detection -> V0.4 Architecture Model
- *                   -> V0.5 STRIDE Analysis -> Result Display
+ *                   -> V0.5 STRIDE Analysis -> V0.6 Risk Assessment -> Result Display
  *
- * Deliberately NOT implemented (future milestones): risk scoring, NVD/CVE, XAI,
+ * Deliberately NOT implemented (future milestones): NVD/CVE, XAI,
  * LLM, database, dashboard, reports, Vision AI.
  */
 
@@ -71,7 +72,7 @@ async function runAnalyzeProjectCommand(): Promise<void> {
   log(`Scanning workspace "${folder.name}".`);
 
   try {
-    const { scan, technology, architecture, stride } = await analyzeProject(folder.uri.fsPath, folder.name);
+    const { scan, technology, architecture, stride, risk } = await analyzeProject(folder.uri.fsPath, folder.name);
 
     // Each section is rendered independently: a failure in a later section must not hide earlier valid results.
     const reportLines = [
@@ -82,6 +83,8 @@ async function runAnalyzeProjectCommand(): Promise<void> {
       ...renderSection('Architecture model', () => formatArchitectureReport(architecture)),
       '',
       ...renderSection('STRIDE threat analysis', () => formatStrideReport(stride)),
+      '',
+      ...renderSection('Risk assessment', () => formatRiskReport(risk)),
     ];
 
     outputChannel.clear();

@@ -1,12 +1,12 @@
 {
   "name": "security-architecture-assessment",
   "displayName": "Security Architecture Assessment",
-  "description": "Explainable, STRIDE-based security architecture assessment for VS Code workspaces.",
+  "description": "Explainable, STRIDE-based security architecture assessment for VS Code workspaces, with opt-in NVD dependency vulnerability lookup.",
   "repository": {
-  "type": "git",
-  "url": "https://github.com/sujithmanchikanti3-del/Mini-Project-CSD-C17.git"
-},
-  "version": "0.5.0",
+    "type": "git",
+    "url": "https://github.com/sujithmanchikanti3-del/Mini-Project-CSD-C17.git"
+  },
+  "version": "0.7.1",
   "publisher": "sujithmanchikanti3-del",
   "private": true,
   "engines": {
@@ -16,14 +16,34 @@
     "Other"
   ],
   "activationEvents": [
-    "onCommand:securityArchitectureAssessment.analyzeProject"
+    "onCommand:securityArchitectureAssessment.analyzeProject",
+    "onCommand:securityArchitectureAssessment.assessVulnerabilities",
+    "onCommand:securityArchitectureAssessment.setNvdApiKey",
+    "onCommand:securityArchitectureAssessment.clearNvdApiKey",
+    "onCommand:securityArchitectureAssessment.revokeNvdConsent"
   ],
-  "main": "./out/extension.js",
+  "main": "./out/main.js",
   "contributes": {
     "commands": [
       {
         "command": "securityArchitectureAssessment.analyzeProject",
         "title": "Security Architecture: Analyze Project"
+      },
+      {
+        "command": "securityArchitectureAssessment.assessVulnerabilities",
+        "title": "Security Architecture: Assess Dependency Vulnerabilities (NVD)"
+      },
+      {
+        "command": "securityArchitectureAssessment.setNvdApiKey",
+        "title": "Security Architecture: Set NVD API Key (optional)"
+      },
+      {
+        "command": "securityArchitectureAssessment.clearNvdApiKey",
+        "title": "Security Architecture: Clear NVD API Key"
+      },
+      {
+        "command": "securityArchitectureAssessment.revokeNvdConsent",
+        "title": "Security Architecture: Revoke NVD Network Consent"
       }
     ]
   },
@@ -31,11 +51,13 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node --test test/v02-regression.test.js test/v03-technology.test.js test/v04-architecture.test.js test/v04-audit.test.js test/v05-stride.test.js"
+    "test": "npm run compile && node --test test/v02-regression.test.js test/v03-technology.test.js test/v04-architecture.test.js test/v04-audit.test.js test/v05-stride.test.js test/v06-risk.test.js test/v07-vulnerability.test.js",
+    "verify:nvd": "npm run compile && node scripts/verify-nvd-live.js"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.1.1",
     "typescript": "^5.4.0"
   },
   "dependencies": {

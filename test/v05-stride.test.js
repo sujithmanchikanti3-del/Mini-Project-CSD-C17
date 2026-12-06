@@ -694,11 +694,13 @@ test('docs/stride-rules.md documents every rule, category, recognised control li
   assert.ok(rulesTable.length === 16 && new Set(rulesTable.map(count)).size === 1, 'rule table rows are well-formed');
 });
 
-test('the extension version is 0.5.0 in package.json and package-lock.json, and npm test runs every suite', () => {
+test('the extension version is at least 0.5.0, package.json and package-lock.json agree, and npm test runs every suite', () => {
   const pkg = require('../package.json');
   const lock = require('../package-lock.json');
-  assert.strictEqual(pkg.version, '0.5.0');
-  assert.strictEqual(lock.version, '0.5.0');
-  assert.strictEqual(lock.packages[''].version, '0.5.0');
+  const atLeast = (version, min) => { const a = version.split('.').map(Number), b = min.split('.').map(Number); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; };
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(atLeast(pkg.version, '0.5.0'), `version ${pkg.version} is at least 0.5.0`);
+  assert.strictEqual(lock.version, pkg.version);
+  assert.strictEqual(lock.packages[''].version, pkg.version);
   for (const f of ['v02-regression', 'v03-technology', 'v04-architecture', 'v04-audit', 'v05-stride']) assert.ok(pkg.scripts.test.includes(`test/${f}.test.js`), `${f} is part of npm test`);
 });

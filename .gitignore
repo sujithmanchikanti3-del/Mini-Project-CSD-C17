@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+data/
+.env
+*.vsix
+*.tmp
+.env.*
+!.env.example
+*.log

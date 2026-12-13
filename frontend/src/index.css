@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { color-scheme: dark; }
+body { @apply font-sans text-slate-200 antialiased; background: radial-gradient(1200px 500px at 50% -10%, #0f2a3d 0%, #060a13 60%) fixed; }
+.panel { @apply rounded-2xl border border-ink-600/70 bg-ink-800/80 backdrop-blur; }
+.label { @apply text-[11px] uppercase tracking-wider text-slate-400; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50; }
+.btn-primary { @apply border-accent/60 bg-accent/15 text-accent hover:bg-accent/25; }
+.btn-ghost { @apply border-ink-600 bg-ink-800 text-slate-300 hover:border-slate-500; }
+th { @apply px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400; }
+td { @apply px-3 py-2 align-top text-sm; }
+tbody tr { @apply border-t border-ink-600/50; }

@@ -1,0 +1,15 @@
+{
+  "name": "ai-threat-assistance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web-based security assessment dashboard: STRIDE + NVD + risk + AI explanations + ODT reports",
+  "scripts": {
+    "setup": "npm ci --prefix analysis-engine && npm ci --prefix backend && npm ci --prefix frontend",
+    "build": "npm run compile --prefix analysis-engine && npm run build --prefix backend && npm run build --prefix frontend",
+    "test": "npm test --prefix analysis-engine && npm test --prefix backend && npm run typecheck --prefix frontend",
+    "start": "npm start --prefix backend",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "verify:nvd": "npm run verify:nvd --prefix analysis-engine"
+  }
+}

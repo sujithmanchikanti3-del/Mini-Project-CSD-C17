@@ -37,7 +37,26 @@ async function startServer({ config = {}, overrides = {} } = {}) {
   const { app, ctx } = createApp(cfg, { sleep: async () => {}, now: (() => { let t = 1e6; return () => (t += 10000); })(), ...overrides });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { base, ctx, dataDir, close: () => new Promise((r) => server.close(r)) };
+  return {
+  base,
+  ctx,
+  dataDir,
+
+  close: () => new Promise((resolve, reject) => {
+    server.close((err) => {
+      if (err) {
+        reject(err);
+      } else {
+        resolve();
+      }
+    });
+
+    // Close idle and keep-alive connections so tests can exit.
+    if (typeof server.closeAllConnections === 'function') {
+      server.closeAllConnections();
+    }
+  })
+};
 }
 
 async function upload(base, buf, { name = 'demo.zip', useNvd = false, useAi = false, field = 'project' } = {}) {

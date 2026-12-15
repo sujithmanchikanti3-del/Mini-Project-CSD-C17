@@ -11,7 +11,7 @@ export interface AppConfig {
   maxCompressionRatio: number;
   maxConcurrentAssessments: number;
   nvdApiKey: string | null;
-  anthropicApiKey: string | null;
+  groqApiKey: string | null;
   aiModel: string;
   /** Directory with the built frontend, if it should be served by this server. */
   staticDir: string | null;
@@ -34,8 +34,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     maxCompressionRatio: int(env.MAX_COMPRESSION_RATIO, 100),
     maxConcurrentAssessments: int(env.MAX_CONCURRENT, 2),
     nvdApiKey: env.NVD_API_KEY?.trim() || null,
-    anthropicApiKey: env.ANTHROPIC_API_KEY?.trim() || null,
-    aiModel: env.AI_MODEL?.trim() || 'claude-haiku-5-5',
+    groqApiKey: env.GROQ_API_KEY?.trim() || null,
+    aiModel: env.AI_MODEL?.trim() || 'llama-3.3-70b-versatile',
     staticDir: env.STATIC_DIR ? path.resolve(env.STATIC_DIR) : null,
     ...overrides,
   };

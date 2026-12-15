@@ -20,6 +20,6 @@ const { app } = createApp(config);
 
 app.listen(config.port, config.host, () => {
   console.log(`AI Threat Assistance listening on http://${config.host}:${config.port}`);
-  console.log(`NVD key: ${config.nvdApiKey ? 'configured' : 'not set (public rate limit)'} | AI: ${config.anthropicApiKey ? `configured (${config.aiModel})` : 'not configured (rule-based results only)'}`);
+  console.log(`NVD key: ${config.nvdApiKey ? 'configured' : 'not set (public rate limit)'} | AI: ${config.groqApiKey ? `configured (${config.aiModel})` : 'not configured (rule-based results only)'}`);
   if (config.staticDir) console.log(`Serving dashboard from ${config.staticDir}`);
 });

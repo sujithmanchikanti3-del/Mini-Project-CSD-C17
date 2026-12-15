@@ -6,7 +6,7 @@ import { createController } from './controllers/assessmentController';
 import { createAssessmentRoutes } from './routes/assessmentRoutes';
 import { errorHandler, securityHeaders } from './middleware/security';
 import { PipelineDeps } from './services/analysis/pipeline';
-import { AnthropicClient } from './services/ai/anthropicClient';
+import { GroqClient } from './services/ai/groqClient';
 import { AiClient } from './services/ai/types';
 import { AssessmentStore, FileKeyValueStore } from './services/storage/assessmentStore';
 
@@ -26,7 +26,12 @@ export interface AppOverrides {
 export function createApp(config: AppConfig, overrides: AppOverrides = {}): { app: express.Express; ctx: AppContext } {
   fs.mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   const store = new AssessmentStore(config.dataDir);
-  const aiClient = overrides.aiClient !== undefined ? overrides.aiClient : config.anthropicApiKey ? new AnthropicClient(config.anthropicApiKey, config.aiModel) : null;
+  const aiClient =
+  overrides.aiClient !== undefined
+    ? overrides.aiClient
+    : config.groqApiKey
+      ? new GroqClient(config.groqApiKey, config.aiModel)
+      : null;
   const ctx: AppContext = {
     config, store,
     deps: { aiClient, nvdCacheStore: new FileKeyValueStore(path.join(config.dataDir, 'nvd-cache.json')), fetchImpl: overrides.fetchImpl, sleep: overrides.sleep, now: overrides.now },

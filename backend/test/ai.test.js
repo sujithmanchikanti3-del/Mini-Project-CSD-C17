@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const path = require('path');
 const { OUT } = require('./helpers');
 const { buildAiContext, analyzeWithAi, validate } = require(path.join(OUT, 'services/ai/aiService.js'));
-const { AnthropicClient } = require(path.join(OUT, 'services/ai/anthropicClient.js'));
+const { GroqClient } = require(path.join(OUT, 'services/ai/groqClient.js'));
 const { AiError } = require(path.join(OUT, 'services/ai/types.js'));
 const { analyzeProject, assembleUnifiedAssessment, runVulnerabilityStage, NvdClient } = require(path.join(OUT, 'engine.js'));
 const { mockNvdFetch } = require('./helpers');
@@ -80,26 +80,115 @@ test('analyzeWithAi: no client -> skipped; no findings -> skipped; client error 
   assert.strictEqual((await analyzeWithAi(none, { model: 'm', complete: async () => '{}' })).status, 'skipped');
 });
 
-test('Anthropic client: correct request, key only in header, retries 5xx/429, no retry on 401, errors never contain the key', async () => {
-  const SECRET = 'sk-ant-very-secret';
+
+test('Groq client: correct request, key only in header, retries 5xx/429, no retry on 401, errors never contain the key', async () => {
+  const SECRET = 'groq-very-secret-key';
   const seen = [];
-  const mk = (responses) => { let i = 0; return async (url, init) => { seen.push({ url, init }); return responses[Math.min(i++, responses.length - 1)](); }; };
-  const ok = () => new Response(JSON.stringify({ content: [{ type: 'text', text: 'hello' }] }));
-  const c = new AnthropicClient(SECRET, 'model-x', mk([() => new Response('', { status: 529 }), ok]), 5000, 2);
-  const realSetTimeout = global.setTimeout; global.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, Math.min(ms, 1), ...a);
+
+  const mk = (responses) => {
+    let i = 0;
+    return async (url, init) => {
+      seen.push({ url, init });
+      return responses[Math.min(i++, responses.length - 1)]();
+    };
+  };
+
+  const ok = () => new Response(JSON.stringify({
+    choices: [
+      { message: { content: 'hello' } }
+    ]
+  }));
+
+  const c = new GroqClient(
+    SECRET,
+    'model-x',
+    mk([
+      () => new Response('', { status: 429 }),
+      ok
+    ]),
+    5000,
+    2
+  );
+
+  const realSetTimeout = global.setTimeout;
+  global.setTimeout = (fn, ms, ...a) =>
+    realSetTimeout(fn, Math.min(ms, 1), ...a);
+
   try {
     assert.strictEqual(await c.complete('sys', 'usr'), 'hello');
     assert.strictEqual(seen.length, 2);
-    assert.strictEqual(seen[0].url, 'https://api.anthropic.com/v1/messages');
-    assert.strictEqual(seen[0].init.headers['x-api-key'], SECRET);
-    assert.ok(!seen[0].url.includes(SECRET) && !String(seen[0].init.body).includes(SECRET));
+
+    assert.strictEqual(
+      seen[0].url,
+      'https://api.groq.com/openai/v1/chat/completions'
+    );
+
+    assert.strictEqual(
+      seen[0].init.headers.authorization,
+      `Bearer ${SECRET}`
+    );
+
+    assert.ok(!seen[0].url.includes(SECRET));
+    assert.ok(!String(seen[0].init.body).includes(SECRET));
+
     const body = JSON.parse(seen[0].init.body);
-    assert.deepStrictEqual([body.model, body.system, body.messages[0].content], ['model-x', 'sys', 'usr']);
+
+    assert.deepStrictEqual(
+      [
+        body.model,
+        body.messages[0].role,
+        body.messages[0].content,
+        body.messages[1].role,
+        body.messages[1].content
+      ],
+      ['model-x', 'system', 'sys', 'user', 'usr']
+    );
+
+    assert.strictEqual(body.max_tokens, 4096);
+
     seen.length = 0;
-    await assert.rejects(new AnthropicClient(SECRET, 'm', mk([() => new Response('', { status: 401 })])).complete('s', 'u'), (e) => e instanceof AiError && /rejected/.test(e.message) && !e.message.includes(SECRET));
+
+    await assert.rejects(
+      new GroqClient(
+        SECRET,
+        'm',
+        mk([() => new Response('', { status: 401 })])
+      ).complete('s', 'u'),
+      (e) =>
+        e instanceof AiError &&
+        /rejected/.test(e.message) &&
+        !e.message.includes(SECRET)
+    );
+
     assert.strictEqual(seen.length, 1);
-    await assert.rejects(new AnthropicClient(SECRET, 'm', async () => { throw new Error(`boom ${SECRET}`); }, 5000, 1).complete('s', 'u'), (e) => !e.message.includes(SECRET));
-    const hang = (url, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
-    await assert.rejects(new AnthropicClient(SECRET, 'm', hang, 20, 1).complete('s', 'u'), /timed out/);
-  } finally { global.setTimeout = realSetTimeout; }
+
+    await assert.rejects(
+      new GroqClient(
+        SECRET,
+        'm',
+        async () => {
+          throw new Error(`boom ${SECRET}`);
+        },
+        5000,
+        1
+      ).complete('s', 'u'),
+      (e) => !e.message.includes(SECRET)
+    );
+
+    const hang = (url, init) =>
+      new Promise((_, rej) =>
+        init.signal.addEventListener('abort', () =>
+          rej(new Error('aborted'))
+        )
+      );
+
+    await assert.rejects(
+      new GroqClient(SECRET, 'm', hang, 20, 1).complete('s', 'u'),
+      /timed out/
+    );
+
+  } finally {
+    global.setTimeout = realSetTimeout;
+  }
 });
+

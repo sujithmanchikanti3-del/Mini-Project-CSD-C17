@@ -81,7 +81,7 @@ export function UploadPage({ onDone }: { onDone: (id: string) => void }) {
               <span className="block text-slate-400">
                 {cfg?.aiConfigured
                   ? 'Sends a structured summary of the findings (threat titles and descriptions, dependency names and versions with CVEs, CVSS scores) to the AI provider. Never source code, file names, paths or the project name.'
-                  : 'Not available: no AI key is configured on the server (set ANTHROPIC_API_KEY). Rule-based results work without it.'}
+                  : 'Not available: no AI key is configured on the server (set GROQ_API_KEY). Rule-based results work without it.'}
               </span>
             </span>
           </label>

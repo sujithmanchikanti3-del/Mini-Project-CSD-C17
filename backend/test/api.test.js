@@ -207,7 +207,7 @@ test('API surface: ids are validated, 404s, report requires a completed assessme
 });
 
 test('headers and secrets: security headers set, no x-powered-by, /api/config never returns keys, keys never in stored data', async () => {
-  const s = await startServer({ config: { nvdApiKey: KEY, anthropicApiKey: AI_KEY }, overrides: { fetchImpl: mockNvdFetch() } });
+  const s = await startServer({ config: { nvdApiKey: KEY, groqApiKey: AI_KEY }, overrides: { fetchImpl: mockNvdFetch() } });
   try {
     const res = await fetch(`${s.base}/api/config`);
     assert.strictEqual(res.headers.get('x-content-type-options'), 'nosniff');

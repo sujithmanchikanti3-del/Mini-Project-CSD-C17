@@ -86,7 +86,7 @@ const empty = (status: AiAnalysis['status'], reason: string, extra: Partial<AiAn
 export const skippedAnalysis = (reason: string): AiAnalysis => empty('skipped', reason);
 
 export async function analyzeWithAi(u: UnifiedAssessment, client: AiClient | null, now: () => Date = () => new Date()): Promise<AiAnalysis> {
-  if (!client) return empty('skipped', 'No AI provider is configured (set ANTHROPIC_API_KEY on the server). Rule-based results are complete.');
+  if (!client) return empty('skipped', 'No AI provider is configured (set GROQ_API_KEY on the server). Rule-based results are complete.');
   const ctx = buildAiContext(u);
   if (ctx.threatRefs.size === 0 && ctx.vulnRefs.size === 0) return empty('skipped', 'There were no findings to explain.', { model: client.model });
 

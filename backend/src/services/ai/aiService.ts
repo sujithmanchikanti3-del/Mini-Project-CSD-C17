@@ -98,8 +98,14 @@ export async function analyzeWithAi(u: UnifiedAssessment, client: AiClient | nul
   }
   try {
     return validate(raw, ctx, client.model, now);
-  } catch {
-    return empty('failed', 'The AI service returned an answer that could not be used. Rule-based results are unaffected.', { model: client.model, coverage: ctx.coverage });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'unknown validation error';
+
+    return empty(
+      'failed',
+      `The AI response could not be validated: ${detail}. Rule-based results are unaffected.`,
+      { model: client.model, coverage: ctx.coverage }
+    );
   }
 }
 

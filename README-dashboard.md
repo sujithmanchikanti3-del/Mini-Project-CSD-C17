@@ -1,63 +1,81 @@
-# AI Threat Assistance — web dashboard
+# AI Threat Assistance — Dashboard
 
-Upload a software project as a ZIP. The server safely extracts it (never executing anything), identifies technologies, builds an architecture model, derives **STRIDE** candidate threats, rates their inherent **risk**, optionally matches dependencies to **NVD CVEs**, optionally adds **AI-generated** explanations and recommendations, shows everything in a dashboard and exports an editable **ODT** report.
+The dashboard accepts a software-project ZIP, safely extracts it without executing uploaded files, identifies technologies, derives STRIDE candidate threats, calculates risk, optionally queries NVD for dependencies with curated CPE mappings, optionally adds Groq AI explanations, and exports an editable ODT report.
 
-The analysis itself is the verified V0.7.1 TypeScript engine (`analysis-engine/`), reused unchanged. Rule-based findings, CVE findings, risk ratings and AI text are always kept separate: there is **no combined score**.
+Rule-based threats, risk ratings, NVD vulnerability findings and AI-generated text remain separate. There is no combined risk score.
 
 ## Requirements
-- Node.js 20 or newer (developed and tested on 22.x) and npm
-- Optional: LibreOffice (only to open the `.odt` report), an NVD API key, an Anthropic API key
+- Node.js 20 or newer and npm
+- Optional: an NVD API key for higher NVD request limits
+- Optional: a Groq API key for AI explanations
+- Optional: LibreOffice to open ODT reports
 
 ## Setup
+From the repository root:
+
 ```bash
-npm run setup          # npm ci in analysis-engine, backend and frontend
-npm run build          # compiles engine + backend, builds the React app (frontend/dist)
-cp backend/.env.example backend/.env    # optional; edit to add keys
-npm start              # http://127.0.0.1:3001  (serves the dashboard and the API)
+npm run setup
+npm run build
 ```
-Open http://127.0.0.1:3001, go to **Upload**, choose a project `.zip`.
 
-Development with hot reload: `npm run dev:backend` (port 3001) and `npm run dev:frontend` (port 5173, proxies `/api`).
+Copy `backend/.env.example` to `backend/.env`, then add your own keys if desired:
 
-## Configuration (`backend/.env`, all optional)
-| Variable | Default | Purpose |
-|---|---|---|
-| `HOST`, `PORT` | `127.0.0.1`, `3001` | listen address |
-| `DATA_DIR` | `./data` | stored assessments, NVD cache, temp files |
-| `MAX_UPLOAD_BYTES` | 50 MB | upload limit |
-| `MAX_EXTRACTED_BYTES`, `MAX_ENTRY_BYTES`, `MAX_FILES`, `MAX_COMPRESSION_RATIO` | 200 MB, 25 MB, 10000, 100 | zip-bomb limits |
-| `NVD_API_KEY` | — | raises NVD rate limit from 5 to 50 requests / 30 s |
-| `ANTHROPIC_API_KEY`, `AI_MODEL` | —, `claude-haiku-5-5` | enables AI explanations. Without a key the AI option is disabled in the UI and rule-based results are complete |
-
-Secrets come from the environment only; they are never returned by the API or stored.
-
-## Using it
-1. **Upload**: drop a ZIP. Tick *NVD lookup* and/or *AI explanations* only if you accept what each sends (shown on the page and in `docs/security.md`).
-2. Progress is shown per stage; on completion you land on **Assessment** (architecture, STRIDE, vulnerabilities, risk).
-3. **AI Analysis** shows the AI-generated explanations, mitigations and priorities, clearly labelled and separate.
-4. **Reports** downloads the `.odt` report (also a button on the Assessment page).
-
-## Tests
 ```bash
-npm test               # engine (332 tests) + backend (30 tests) + frontend type-check
-npm run verify:nvd     # LIVE NVD check — needs internet, makes real requests, prints no key
-# optional browser end-to-end (needs Python Playwright + Chromium; uses MOCKED NVD and AI):
-npm run build && node e2e/e2e-server.js &   python3 e2e/e2e.py
+cp backend/.env.example backend/.env
 ```
-All NVD and AI interactions in the automated tests use **mocked** responses. Live NVD and live AI have not been exercised by the automated tests; use `npm run verify:nvd` and a real key to check them on your machine.
 
-## Layout
+Start the application:
+
+```bash
+npm start
 ```
-analysis-engine/  verified V0.7.1 engine (+ its VS Code adapter files and original tests)
-backend/          Express API: upload, secure extraction, pipeline, AI, ODT, storage
-frontend/         React + TypeScript + Tailwind dashboard (Vite)
-docs/             architecture.md, security.md
-e2e/              optional browser end-to-end fixture and script
-```
-The original VS Code extension still builds from `analysis-engine/` (`npx @vscode/vsce package` there) and is unchanged.
+
+Open `http://127.0.0.1:3001`.
+
+For development, use the scripts documented in the root `package.json`.
+
+## Configuration
+All settings are optional unless your local deployment requires otherwise.
+
+| Variable | Purpose |
+|---|---|
+| `HOST`, `PORT` | Backend bind address and port |
+| `DATA_DIR` | Local assessment/cache storage |
+| `MAX_UPLOAD_BYTES` | Maximum uploaded ZIP size |
+| `MAX_EXTRACTED_BYTES`, `MAX_ENTRY_BYTES`, `MAX_FILES`, `MAX_COMPRESSION_RATIO` | ZIP extraction safety limits |
+| `NVD_API_KEY` | Optional NVD API key; increases the NVD request allowance |
+| `GROQ_API_KEY` | Optional Groq key; enables AI explanations |
+| `AI_MODEL` | Groq model name; defaults to `llama-3.3-70b-versatile` |
+
+**Secret handling:** keep real keys only in `backend/.env` or your deployment secret manager. Never put keys in `.env.example`, source files, screenshots, Git commits, or issue reports. Ensure `backend/.env` is ignored by Git. If a real key was ever committed or shared, revoke it and create a replacement.
+
+## Vulnerability matching: important limitation
+NVD records vulnerabilities against CPE products, while project dependencies use ecosystem package identifiers. This project therefore uses a curated package-to-CPE mapping table and does not guess CPE vendor/product names.
+
+- A dependency marked **No CPE mapping** was not queried through NVD. This does **not** mean it is safe or vulnerability-free.
+- A completed lookup with no matching records means only that no matching NVD records were found for the mapped product and assessed version.
+- Only mappings with direct NVD evidence may produce a confirmed **Affected** result. Third-party-only or uncertain mappings must remain qualified (for example, **Possibly affected**).
+- A CPE mapping's existence does not guarantee complete NVD coverage.
+- Lockfiles and transitive dependencies may not be included in the inventory; check the current scanner limitations before interpreting results.
+
+Do not add a mapping solely because a package name resembles a CPE product. Verify the exact vendor/product on NVD, document the evidence, add a focused mapping test, and review the effect on version matching before merging.
+
+## External-service privacy
+NVD lookup is opt-in per assessment. It sends only the recognised CPE product identifiers required for the lookup; it does not send uploaded source code. AI analysis is separately opt-in and sends the structured assessment summary described in the upload page. Review the UI's current consent text and `docs/security.md` before using the service with sensitive projects.
+
+## Validation before release
+Run the repository's documented test and build scripts from the root. Also perform a manual assessment with:
+1. a small ZIP containing a dependency with a known curated CPE mapping;
+2. a ZIP containing dependencies with no mapping;
+3. NVD disabled, then NVD enabled;
+4. AI disabled, then AI enabled if a Groq key is configured;
+5. ODT report generation.
+
+Check that unmapped packages are clearly described as **not queried**, not as safe. Check that NVD failures are not reported as clean results. Automated tests may mock external services; a successful test suite alone does not prove live NVD or Groq connectivity.
 
 ## Known limitations
-- Single-user local demo: no authentication.
-- Only dependencies in the curated CPE table are looked up; 39 of 63 mappings are unverified and can only produce “possibly affected”.
-- Lock files and transitive dependencies are not read. NVD data lags new disclosures.
-- AI explanations are generated text, validated only for referencing existing findings and CVEs; review them before acting.
+- CPE coverage is limited to the curated mapping table.
+- NVD data and CPE records may lag disclosures or omit ecosystem packages.
+- A dependency inventory may not include every transitive dependency or lockfile-resolved version.
+- AI explanations are generated text and should be reviewed before acting on recommendations.
+- Do not deploy a public instance until authentication, authorization, rate limiting, storage isolation, and production secret management have been reviewed.

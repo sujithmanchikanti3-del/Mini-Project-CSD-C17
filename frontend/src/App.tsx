@@ -9,7 +9,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { UploadPage } from './pages/UploadPage';
 
 const NAV: Array<{ key: Route['page']; label: string }> = [
-  { key: 'overview', label: 'Overview' }, { key: 'upload', label: 'Upload' }, { key: 'assessment', label: 'Assessment' }, { key: 'ai', label: 'AI Analysis' }, { key: 'reports', label: 'Reports' },
+  { key: 'overview', label: 'Overview' }, { key: 'upload', label: 'Upload' }, { key: 'assessment', label: 'Assessment' }, { key: 'ai', label: 'AI Analysis' }, { key: 'reports', label: 'Analysis History' },
 ];
 
 export default function App() {

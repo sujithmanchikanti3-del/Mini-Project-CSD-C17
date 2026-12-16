@@ -9,10 +9,12 @@ import { PipelineDeps } from './services/analysis/pipeline';
 import { GroqClient } from './services/ai/groqClient';
 import { AiClient } from './services/ai/types';
 import { AssessmentStore, FileKeyValueStore } from './services/storage/assessmentStore';
+import { PostgresAssessmentStore } from './services/storage/postgresAssessmentStore';
+import { AssessmentRepository } from './services/storage/types';
 
 export interface AppContext {
   config: AppConfig;
-  store: AssessmentStore;
+  store: AssessmentRepository;
   deps: PipelineDeps;
 }
 
@@ -20,12 +22,15 @@ export interface AppOverrides {
   aiClient?: AiClient | null;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  store?: AssessmentRepository;
   now?: () => number;
 }
 
 export function createApp(config: AppConfig, overrides: AppOverrides = {}): { app: express.Express; ctx: AppContext } {
   fs.mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
-  const store = new AssessmentStore(config.dataDir);
+  const store = overrides.store ?? (config.databaseUrl
+    ? new PostgresAssessmentStore(config.databaseUrl)
+    : new AssessmentStore(config.dataDir));
   const aiClient =
   overrides.aiClient !== undefined
     ? overrides.aiClient

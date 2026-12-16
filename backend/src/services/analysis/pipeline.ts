@@ -9,8 +9,7 @@ import { AppConfig } from '../../config';
 import { analyzeWithAi, skippedAnalysis } from '../ai/aiService';
 import { AiClient } from '../ai/types';
 import { extractZip, ExtractionError } from '../extraction/zipExtractor';
-import { AssessmentStore } from '../storage/assessmentStore';
-import { AssessmentRecord, StageName, StageState } from '../storage/types';
+import { AssessmentRepository, AssessmentRecord, StageName, StageState } from '../storage/types';
 
 export interface PipelineDeps {
   aiClient: AiClient | null;
@@ -26,7 +25,7 @@ export interface PipelineDeps {
  *   analyzeProject (offline STRIDE + risk) -> runVulnerabilityStage (opt-in NVD) -> assembleUnifiedAssessment -> AI explanations.
  * Uploaded files are never executed; the temporary extraction directory and the uploaded zip are always deleted.
  */
-export async function runPipeline(record: AssessmentRecord, zipPath: string, config: AppConfig, store: AssessmentStore, deps: PipelineDeps): Promise<void> {
+export async function runPipeline(record: AssessmentRecord, zipPath: string, config: AppConfig, store: AssessmentRepository, deviceHash: string, deps: PipelineDeps): Promise<void> {
   const tmpRoot = path.join(config.dataDir, 'tmp');
   await fs.promises.mkdir(tmpRoot, { recursive: true, mode: 0o700 });
   const workDir = path.join(tmpRoot, record.id);
@@ -34,7 +33,7 @@ export async function runPipeline(record: AssessmentRecord, zipPath: string, con
   const stage = async (name: StageName, state: StageState, detail?: string) => {
     const s = record.stages.find((x) => x.name === name);
     if (s) { s.state = state; if (detail !== undefined) s.detail = detail; else delete s.detail; }
-    await store.save(record);
+    await store.save(record, deviceHash);
   };
 
   record.status = 'running';
@@ -93,7 +92,7 @@ export async function runPipeline(record: AssessmentRecord, zipPath: string, con
     await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => undefined);
     await fs.promises.rm(zipPath, { force: true }).catch(() => undefined);
     record.finishedAt = new Date().toISOString();
-    await store.save(record).catch(() => undefined);
+    await store.save(record, deviceHash).catch(() => undefined);
   }
 }
 

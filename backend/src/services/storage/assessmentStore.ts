@@ -2,9 +2,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { KeyValueStore } from '../../engine';
-import { AssessmentRecord, AssessmentSummary } from './types';
+import { AssessmentRecord, AssessmentSummary, AssessmentRepository } from './types';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DEVICE_HASH = /^[0-9a-f]{64}$/;
 export const isValidId = (id: string): boolean => ID.test(id);
 
 /**
@@ -35,8 +36,8 @@ async function renameWithRetry(source: string, destination: string): Promise<voi
   throw lastError ?? new Error('Could not persist assessment record.');
 }
 
-/** JSON-file store: one file per assessment. Holds results only, never uploaded source code. */
-export class AssessmentStore {
+/** Development-only JSON store, partitioned by device hash. Holds results, never uploaded source code. */
+export class AssessmentStore implements AssessmentRepository {
   private readonly dir: string;
   /** Serialize writes to the same assessment within this server process. */
   private readonly writeQueues = new Map<string, Promise<void>>();
@@ -46,14 +47,21 @@ export class AssessmentStore {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
   }
 
-  private file(id: string): string {
-    if (!isValidId(id)) throw new Error('Invalid assessment id.');
-    return path.join(this.dir, `${id}.json`);
+  private ownerDir(deviceHash: string): string {
+    if (!DEVICE_HASH.test(deviceHash)) throw new Error('Invalid anonymous device identity.');
+    return path.join(this.dir, deviceHash);
   }
 
-  async save(record: AssessmentRecord): Promise<void> {
-    const destination = this.file(record.id);
-    const previous = this.writeQueues.get(record.id) ?? Promise.resolve();
+  private file(id: string, deviceHash: string): string {
+    if (!isValidId(id)) throw new Error('Invalid assessment id.');
+    return path.join(this.ownerDir(deviceHash), `${id}.json`);
+  }
+
+  async save(record: AssessmentRecord, deviceHash: string): Promise<void> {
+    const destination = this.file(record.id, deviceHash);
+    await fs.promises.mkdir(path.dirname(destination), { recursive: true, mode: 0o700 });
+    const queueKey = `${deviceHash}:${record.id}`;
+    const previous = this.writeQueues.get(queueKey) ?? Promise.resolve();
 
     // A failed earlier write must not permanently block later updates.
     const current = previous
@@ -82,43 +90,60 @@ export class AssessmentStore {
         }
       });
 
-    this.writeQueues.set(record.id, current);
+    this.writeQueues.set(queueKey, current);
     try {
       await current;
     } finally {
-      if (this.writeQueues.get(record.id) === current) {
-        this.writeQueues.delete(record.id);
+      if (this.writeQueues.get(queueKey) === current) {
+        this.writeQueues.delete(queueKey);
       }
     }
   }
 
-  async get(id: string): Promise<AssessmentRecord | null> {
-    if (!isValidId(id)) return null;
+  async get(id: string, deviceHash: string): Promise<AssessmentRecord | null> {
+    if (!isValidId(id) || !DEVICE_HASH.test(deviceHash)) return null;
     try {
-      return JSON.parse(await fs.promises.readFile(this.file(id), 'utf8')) as AssessmentRecord;
+      return JSON.parse(await fs.promises.readFile(this.file(id, deviceHash), 'utf8')) as AssessmentRecord;
     } catch {
       return null;
     }
   }
 
-  async delete(id: string): Promise<boolean> {
-    if (!isValidId(id)) return false;
+  async delete(id: string, deviceHash: string): Promise<boolean> {
+    if (!isValidId(id) || !DEVICE_HASH.test(deviceHash)) return false;
     try {
-      await fs.promises.unlink(this.file(id));
+      await fs.promises.unlink(this.file(id, deviceHash));
       return true;
     } catch {
       return false;
     }
   }
 
-  async list(): Promise<AssessmentRecord[]> {
-    const names = (await fs.promises.readdir(this.dir)).filter((n) => n.endsWith('.json'));
+  async list(deviceHash: string): Promise<AssessmentRecord[]> {
+    if (!DEVICE_HASH.test(deviceHash)) return [];
+    const dir = this.ownerDir(deviceHash);
+    let names: string[];
+    try { names = (await fs.promises.readdir(dir)).filter((n) => n.endsWith('.json')); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error; }
     const out: AssessmentRecord[] = [];
     for (const n of names) {
-      const r = await this.get(n.slice(0, -5));
+      const r = await this.get(n.slice(0, -5), deviceHash);
       if (r) out.push(r);
     }
     return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async clear(deviceHash: string): Promise<number> {
+    if (!DEVICE_HASH.test(deviceHash)) return 0;
+    const dir = this.ownerDir(deviceHash);
+    try {
+      const names = (await fs.promises.readdir(dir)).filter((n) => n.endsWith('.json'));
+      await Promise.all(names.map((name) => fs.promises.unlink(path.join(dir, name))));
+      return names.length;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+      throw error;
+    }
   }
 }
 

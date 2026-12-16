@@ -4,6 +4,7 @@ export interface AppConfig {
   host: string;
   port: number;
   dataDir: string;
+  databaseUrl: string | null;
   maxUploadBytes: number;
   maxExtractedBytes: number;
   maxEntryBytes: number;
@@ -27,6 +28,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     host: env.HOST || '127.0.0.1',
     port: int(env.PORT, 3001),
     dataDir: path.resolve(env.DATA_DIR || './data'),
+    databaseUrl: env.DATABASE_URL?.trim() || null,
     maxUploadBytes: int(env.MAX_UPLOAD_BYTES, 50 * 1024 * 1024),
     maxExtractedBytes: int(env.MAX_EXTRACTED_BYTES, 200 * 1024 * 1024),
     maxEntryBytes: int(env.MAX_ENTRY_BYTES, 25 * 1024 * 1024),

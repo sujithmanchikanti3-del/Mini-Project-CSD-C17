@@ -33,7 +33,7 @@ function Detail({ rec, tab, setTab }: { rec: AssessmentRecord; tab: Tab; setTab:
         </div>
         <div className="ml-auto flex gap-2">
           <a className="btn btn-ghost" href={`#/ai/${rec.id}`}>AI analysis</a>
-          <a className="btn btn-primary" href={api.reportUrl(rec.id)} download>Download .odt report</a>
+          <button className="btn btn-primary" onClick={() => api.downloadReport(rec.id).catch((e) => window.alert(e instanceof Error ? e.message : 'Report download failed'))}>Download .odt report</button>
         </div>
       </div>
 

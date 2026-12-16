@@ -1,4 +1,5 @@
 import { AssessmentRecord, ServerConfig, Stats, Summary } from '../types';
+import { getAnonymousDeviceId } from './device';
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -9,19 +10,46 @@ async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
+function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('X-Anonymous-Device-ID', getAnonymousDeviceId());
+  return fetch(url, { ...init, headers });
+}
+
+async function downloadReport(id: string): Promise<void> {
+  const response = await apiFetch(`/api/assessments/${encodeURIComponent(id)}/report.odt`);
+  if (!response.ok) {
+    let message = `Report download failed (${response.status})`;
+    try { message = ((await response.json()) as { error?: string }).error ?? message; } catch { /* keep default */ }
+    throw new Error(message);
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? `security-assessment-${id}.odt`;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const api = {
   config: () => fetch('/api/config').then((r) => json<ServerConfig>(r)),
-  stats: () => fetch('/api/stats').then((r) => json<Stats>(r)),
-  list: () => fetch('/api/assessments').then((r) => json<Summary[]>(r)),
-  get: (id: string) => fetch(`/api/assessments/${encodeURIComponent(id)}`).then((r) => json<AssessmentRecord>(r)),
-  remove: (id: string) => fetch(`/api/assessments/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(async (r) => { if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? 'Delete failed'); }),
-  reportUrl: (id: string) => `/api/assessments/${encodeURIComponent(id)}/report.odt`,
+  stats: () => apiFetch('/api/stats').then((r) => json<Stats>(r)),
+  list: () => apiFetch('/api/assessments').then((r) => json<Summary[]>(r)),
+  get: (id: string) => apiFetch(`/api/assessments/${encodeURIComponent(id)}`).then((r) => json<AssessmentRecord>(r)),
+  remove: (id: string) => apiFetch(`/api/assessments/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(async (r) => { if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? 'Delete failed'); }),
+  clearHistory: () => apiFetch('/api/assessments', { method: 'DELETE' }).then((r) => json<{ deleted: number }>(r)),
+  downloadReport,
   async start(file: File, useNvd: boolean, useAi: boolean): Promise<string> {
     const fd = new FormData();
     fd.set('useNvd', String(useNvd));
     fd.set('useAi', String(useAi));
     fd.set('project', file, file.name);
-    const body = await json<{ id: string }>(await fetch('/api/assessments', { method: 'POST', body: fd }));
+    const body = await json<{ id: string }>(await apiFetch('/api/assessments', { method: 'POST', body: fd }));
     return body.id;
   },
 };

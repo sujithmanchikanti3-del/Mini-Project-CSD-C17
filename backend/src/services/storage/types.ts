@@ -47,3 +47,14 @@ export interface AssessmentSummary {
   nvdStatus?: string;
   aiStatus?: string;
 }
+
+/** Storage contract. Every operation is scoped to a SHA-256 anonymous-device hash. */
+export interface AssessmentRepository {
+  save(record: AssessmentRecord, deviceHash: string): Promise<void>;
+  get(id: string, deviceHash: string): Promise<AssessmentRecord | null>;
+  delete(id: string, deviceHash: string): Promise<boolean>;
+  list(deviceHash: string): Promise<AssessmentRecord[]>;
+  clear(deviceHash: string): Promise<number>;
+  ready?: Promise<void>;
+  close?: () => Promise<void>;
+}

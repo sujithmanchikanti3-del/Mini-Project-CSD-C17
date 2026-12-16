@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { OUT, KEY, AI_KEY, createZip, mockNvdFetch, projectZip, startServer, upload, waitDone, walk } = require('./helpers');
+const { OUT, KEY, AI_KEY, deviceHeaders, createZip, mockNvdFetch, projectZip, startServer, upload, waitDone, walk } = require('./helpers');
 
 const aiOk = (calls = []) => ({
   model: 'mock-model',
@@ -124,17 +124,17 @@ test('upload validation: wrong type, wrong extension, fake zip, missing file, ex
     assert.strictEqual((await upload(s.base, Buffer.from('plain text not a zip, long enough to pass size'.repeat(2)), { name: 'x.zip' })).status, 415);
     assert.strictEqual((await upload(s.base, projectZip(), { name: 'x.tar' })).status, 415);
     assert.strictEqual((await upload(s.base, projectZip(), { name: 'x.zip', field: 'other' })).status, 400);
-    const empty = await fetch(`${s.base}/api/assessments`, { method: 'POST', body: new FormData() });
+    const empty = await fetch(`${s.base}/api/assessments`, { method: 'POST', headers: deviceHeaders(), body: new FormData() });
     assert.strictEqual(empty.status, 400);
-    const json = await fetch(`${s.base}/api/assessments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const json = await fetch(`${s.base}/api/assessments`, { method: 'POST', headers: { 'content-type': 'application/json', ...deviceHeaders() }, body: '{}'  });
     assert.strictEqual(json.status, 415);
     const big = await upload(s.base, require('crypto').randomBytes(60_000), { name: 'big.zip' });
     assert.strictEqual(big.status, 413);
     assert.match(big.body.error, /upload limit/);
     const two = new FormData(); two.append('project', new Blob([projectZip()]), 'a.zip'); two.append('project', new Blob([projectZip()]), 'b.zip');
-    assert.strictEqual((await fetch(`${s.base}/api/assessments`, { method: 'POST', body: two })).status, 400);
+    assert.strictEqual((await fetch(`${s.base}/api/assessments`, { method: 'POST', headers: deviceHeaders(), body: two })).status, 400);
     assert.deepStrictEqual(walk(path.join(s.dataDir, 'uploads')), [], 'rejected uploads leave no files behind');
-    assert.deepStrictEqual((await (await fetch(`${s.base}/api/assessments`)).json()), []);
+    assert.deepStrictEqual((await (await fetch(`${s.base}/api/assessments`, { headers: deviceHeaders() })).json()), []);
   } finally { await s.close(); }
 });
 
@@ -178,31 +178,31 @@ test('uploaded code is never executed: install scripts, shell scripts and JS fil
 test('API surface: ids are validated, 404s, report requires a completed assessment, DELETE works, stats are real', async () => {
   const s = await startServer({ overrides: { fetchImpl: mockNvdFetch() } });
   try {
-    for (const bad of ['..%2F..%2Fetc%2Fpasswd', 'nope', '123']) assert.strictEqual((await fetch(`${s.base}/api/assessments/${bad}`)).status, 404, bad);
-    assert.strictEqual((await fetch(`${s.base}/api/assessments/00000000-0000-4000-8000-000000000000/report.odt`)).status, 404);
+    for (const bad of ['..%2F..%2Fetc%2Fpasswd', 'nope', '123']) assert.strictEqual((await fetch(`${s.base}/api/assessments/${bad}`, { headers: deviceHeaders() })).status, 404, bad);
+    assert.strictEqual((await fetch(`${s.base}/api/assessments/00000000-0000-4000-8000-000000000000/report.odt`, { headers: deviceHeaders() })).status, 404);
     assert.strictEqual((await fetch(`${s.base}/api/nothing`)).status, 404);
 
-    const empty = await (await fetch(`${s.base}/api/stats`)).json();
+    const empty = await (await fetch(`${s.base}/api/stats`, { headers: deviceHeaders() })).json();
     assert.deepStrictEqual([empty.assessments.total, empty.threats, empty.cve.affected, empty.recent.length], [0, 0, 0, 0], 'empty state is zeros, not fabricated data');
 
     const rec = await waitDone(s.base, (await upload(s.base, projectZip(), { useNvd: true })).body.id);
-    const stats = await (await fetch(`${s.base}/api/stats`)).json();
+    const stats = await (await fetch(`${s.base}/api/stats`, { headers: deviceHeaders() })).json();
     assert.strictEqual(stats.assessments.completed, 1);
     assert.strictEqual(stats.threats, rec.result.unified.local.stride.threats.length);
     assert.strictEqual(stats.cve.affected, 1);
     assert.strictEqual(stats.cve.critical, 1, 'the mock CVE has CVSS 9.8 CRITICAL');
-    const list = await (await fetch(`${s.base}/api/assessments`)).json();
+    const list = await (await fetch(`${s.base}/api/assessments`, { headers: deviceHeaders() })).json();
     assert.strictEqual(list.length, 1);
     assert.ok(!('result' in list[0]), 'list returns summaries only');
 
-    const odt = await fetch(`${s.base}/api/assessments/${rec.id}/report.odt`);
+    const odt = await fetch(`${s.base}/api/assessments/${rec.id}/report.odt`, { headers: deviceHeaders() });
     assert.strictEqual(odt.status, 200);
     assert.strictEqual(odt.headers.get('content-type'), 'application/vnd.oasis.opendocument.text');
     assert.match(odt.headers.get('content-disposition'), /attachment; filename="security-assessment-demo\.odt"/);
     assert.strictEqual((await odt.arrayBuffer()).byteLength > 2000, true);
 
-    assert.strictEqual((await fetch(`${s.base}/api/assessments/${rec.id}`, { method: 'DELETE' })).status, 204);
-    assert.strictEqual((await fetch(`${s.base}/api/assessments/${rec.id}`)).status, 404);
+    assert.strictEqual((await fetch(`${s.base}/api/assessments/${rec.id}`, { method: 'DELETE', headers: deviceHeaders() })).status, 204);
+    assert.strictEqual((await fetch(`${s.base}/api/assessments/${rec.id}`, { headers: deviceHeaders() })).status, 404);
   } finally { await s.close(); }
 });
 

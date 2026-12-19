@@ -4,6 +4,7 @@ import express from 'express';
 import { AppConfig } from './config';
 import { createController } from './controllers/assessmentController';
 import { createAssessmentRoutes } from './routes/assessmentRoutes';
+import { createWebsiteAssessmentRoutes } from './routes/websiteAssessmentRoutes';
 import { errorHandler, securityHeaders } from './middleware/security';
 import { PipelineDeps } from './services/analysis/pipeline';
 import { GroqClient } from './services/ai/groqClient';
@@ -46,6 +47,8 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): { ap
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
+  // URL assessment submits a small JSON body; keep the parser limit deliberately low.
+  app.use(express.json({ limit: '4kb' }));
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.get('/api/config', (_req, res) =>
@@ -57,6 +60,7 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): { ap
       aiModel: aiClient ? aiClient.model : null,
     }));
   app.use('/api', createAssessmentRoutes(c));
+  app.use('/api', createWebsiteAssessmentRoutes(ctx));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 
   if (config.staticDir && fs.existsSync(config.staticDir)) {

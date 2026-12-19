@@ -27,6 +27,10 @@ export interface AssessmentRecord {
   id: string;
   projectName: string;
   uploadedFilename: string;
+  /** Input origin; omitted on older records and treated as ZIP. */
+  sourceType?: 'zip' | 'url';
+  /** Submitted application URL; never contains credentials. */
+  sourceUrl?: string;
   createdAt: string;
   finishedAt?: string;
   status: AssessmentStatus;

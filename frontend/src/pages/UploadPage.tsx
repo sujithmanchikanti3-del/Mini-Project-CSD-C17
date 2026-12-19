@@ -7,6 +7,8 @@ import { AssessmentRecord } from '../types';
 export function UploadPage({ onDone }: { onDone: (id: string) => void }) {
   const { data: cfg } = useAsync(() => api.config(), []);
   const [file, setFile] = useState<File | null>(null);
+  const [inputMode, setInputMode] = useState<'zip' | 'url'>('zip');
+  const [applicationUrl, setApplicationUrl] = useState('');
   const [useNvd, setUseNvd] = useState(false);
   const [useAi, setUseAi] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -37,20 +39,39 @@ export function UploadPage({ onDone }: { onDone: (id: string) => void }) {
   };
 
   const start = async () => {
-    if (!file) return;
+    if (inputMode === 'zip' && !file) return;
+    if (inputMode === 'url' && !applicationUrl.trim()) return setError('Enter an application URL.');
     setBusy(true); setError(null); setRec(null);
-    try { poll(await api.start(file, useNvd, useAi && !!cfg?.aiConfigured)); }
+    try {
+      const id = inputMode === 'zip'
+        ? await api.start(file as File, useNvd, useAi && !!cfg?.aiConfigured)
+        : await api.startUrl(applicationUrl.trim(), useNvd, useAi && !!cfg?.aiConfigured);
+      poll(id);
+    }
     catch (e) { setBusy(false); setError(e instanceof Error ? e.message : 'Upload failed.'); }
   };
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-accent">Upload a project</h1>
-        <p className="text-sm text-slate-400">Upload a ZIP of your project. It is validated, extracted into a temporary directory, analysed statically (never executed) and deleted afterwards.</p>
+        <h1 className="text-2xl font-semibold text-accent">Analyze an application</h1>
+        <p className="text-sm text-slate-400">Choose a project ZIP or provide a publicly accessible application URL. Both use the existing assessment, AI, report and history workflow.</p>
       </div>
+      <div className="flex gap-2 rounded-xl border border-ink-600 bg-ink-800/60 p-2">
+        <button type="button" className={`btn flex-1 ${inputMode === 'zip' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setInputMode('zip'); setError(null); }} disabled={busy}>ZIP file</button>
+        <button type="button" className={`btn flex-1 ${inputMode === 'url' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setInputMode('url'); setError(null); }} disabled={busy}>Application URL</button>
+      </div>
+      {inputMode === 'url' && (
+        <div className="rounded-2xl border border-ink-600 bg-ink-800/60 p-5">
+          <label htmlFor="application-url" className="mb-2 block text-sm font-medium text-slate-200">Application URL</label>
+          <input id="application-url" type="url" value={applicationUrl} onChange={(e) => setApplicationUrl(e.target.value)}
+            placeholder="https://your-application.com" disabled={busy}
+            className="w-full rounded-lg border border-ink-600 bg-ink-950 px-3 py-3 text-slate-100 outline-none focus:border-accent" />
+          <p className="mt-2 text-xs text-slate-500">Only publicly accessible HTTP/HTTPS websites are supported. This checks the public website snapshot, not private server-side source code.</p>
+        </div>
+      )}
 
-      <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
+      {inputMode === 'zip' && <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
         className={`rounded-2xl border-2 border-dashed p-10 text-center transition ${drag ? 'border-accent bg-accent/10' : 'border-ink-600 bg-ink-800/60'}`}>
         <input ref={input} type="file" accept=".zip,application/zip" className="hidden" onChange={(e) => choose(e.target.files?.[0])} aria-label="Choose project ZIP" />
         {file ? (
@@ -63,7 +84,7 @@ export function UploadPage({ onDone }: { onDone: (id: string) => void }) {
         )}
         <button className="btn btn-ghost mt-4" onClick={() => input.current?.click()} disabled={busy}>Browse files</button>
         {cfg && <div className="mt-3 text-xs text-slate-500">Limit {fmtBytes(cfg.limits.maxUploadBytes)} upload · {fmtBytes(cfg.limits.maxExtractedBytes)} extracted · {cfg.limits.maxFiles.toLocaleString()} files. node_modules and .git are ignored.</div>}
-      </div>
+      </div>}
 
       <Panel title="External services (both are opt-in, per assessment)">
         <div className="space-y-4 text-sm">
@@ -89,7 +110,7 @@ export function UploadPage({ onDone }: { onDone: (id: string) => void }) {
       </Panel>
 
       {error && <Notice tone="error">{error}</Notice>}
-      <button className="btn btn-primary w-full py-3" onClick={start} disabled={!file || busy}>{busy ? 'Assessment running…' : 'Start assessment'}</button>
+      <button className="btn btn-primary w-full py-3" onClick={start} disabled={(inputMode === 'zip' ? !file : !applicationUrl.trim()) || busy}>{busy ? 'Assessment running…' : 'Start assessment'}</button>
 
       {rec && <Panel title="Progress"><StageList stages={rec.stages} /></Panel>}
     </div>

@@ -44,6 +44,13 @@ export const api = {
   remove: (id: string) => apiFetch(`/api/assessments/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(async (r) => { if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? 'Delete failed'); }),
   clearHistory: () => apiFetch('/api/assessments', { method: 'DELETE' }).then((r) => json<{ deleted: number }>(r)),
   downloadReport,
+  async startUrl(url: string, useNvd: boolean, useAi: boolean): Promise<string> {
+    const body = await json<{ id: string }>(await apiFetch('/api/assessments/url', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, useNvd, useAi }),
+    }));
+    return body.id;
+  },
   async start(file: File, useNvd: boolean, useAi: boolean): Promise<string> {
     const fd = new FormData();
     fd.set('useNvd', String(useNvd));

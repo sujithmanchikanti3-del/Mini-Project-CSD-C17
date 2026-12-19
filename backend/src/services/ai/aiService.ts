@@ -71,6 +71,8 @@ export function buildAiContext(u: UnifiedAssessment): AiRequestContext {
       };
     }),
     vulnerabilities,
+    // Includes deterministic website observations (for URL assessments) and scanner limitations.
+    assessmentNotes: local.scan.warnings.slice(0, 40).map((warning) => clip(warning, 300)),
   };
   const knownCves = new Set(findings.map((x) => x.f.cveId));
   return {

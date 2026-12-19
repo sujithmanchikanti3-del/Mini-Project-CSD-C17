@@ -72,5 +72,6 @@ export const AI_DISCLOSURE: ReadonlyArray<string> = [
   'Detected dependency names, declared versions and ecosystems for dependencies that have CVE findings',
   'CVE identifiers, CVSS scores, affected version ranges and the public NVD description text of matched CVEs',
   'Names of detected technologies',
+  'For URL assessments only: public website response security-header and transport observations, plus scan coverage limitations',
   'NOT sent: source code, file contents, file names or paths, the project or archive name, secrets, or your API keys',
 ];
